@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Su34;
 
@@ -12,9 +13,19 @@ public class Su34Runtime : MonoBehaviour
 
 	public UnitPart[] skinParts;
 
+	public Renderer[] internalRenderers;
+
+	public UnitPart[] internalParts;
+
+	public Vector3 gunPortLocal;
+
+	public bool hasGunPort;
+
 	public bool gameShader = true;
 
 	private float[] lastHp;
+
+	private bool[] internalShown;
 
 	private float next;
 
@@ -30,20 +41,79 @@ public class Su34Runtime : MonoBehaviour
 
 	private void Start()
 	{
-		//IL_0002: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000c: Expected Obj, but got Unknown
+		//IL_0001: Unknown result type (might be due to invalid IL or missing references)
+		//IL_000b: Expected Obj, but got Unknown
 		mpb = new MaterialPropertyBlock();
 		lastHp = new float[skin?.Length ?? 0];
 		for (int i = 0; i < lastHp.Length; i++)
 		{
 			lastHp[i] = 100f;
 		}
+		if (internalRenderers != null)
+		{
+			internalShown = new bool[internalRenderers.Length];
+			for (int j = 0; j < internalRenderers.Length; j++)
+			{
+				if ((Object)(object)internalRenderers[j] != (Object)null)
+				{
+					internalRenderers[j].enabled = false;
+				}
+			}
+		}
 		if (!logged)
 		{
 			logged = true;
-			Su34Plugin.Log.LogInfo((object)$"Su-34 spawned: {skin?.Length} skin renderers, parts {(aircraft != null ? aircraft.partLookup?.Count : null)}");
+			Su34Plugin.Log.LogInfo((object)$"Su-34 spawned: {skin?.Length} skin renderers, parts {((!((Object)(object)aircraft != (Object)null)) ? ((int?)null) : ((Unit)aircraft).partLookup?.Count)}");
 		}
-		((MonoBehaviour)this).StartCoroutine(HangarGuard());
+		this.StartCoroutine(HangarGuard());
+		if (hasGunPort)
+		{
+			this.StartCoroutine(RelocateSpawnedGun());
+		}
+	}
+
+	private IEnumerator RelocateSpawnedGun()
+	{
+		yield return null;
+		yield return null;
+		if ((Object)(object)aircraft == (Object)null)
+		{
+			yield break;
+		}
+		Vector3 worldPos = aircraft.transform.TransformPoint(gunPortLocal);
+		Gun[] guns = aircraft.GetComponentsInChildren<Gun>(true);
+		foreach (Gun g in guns)
+		{
+			Transform[] muzzles = HarmonyLib.Traverse.Create(g).Field("muzzles").GetValue<Transform[]>();
+			if (muzzles != null)
+			{
+				foreach (Transform m in muzzles)
+				{
+					if ((Object)(object)m != (Object)null)
+					{
+						m.position = worldPos;
+						m.rotation = aircraft.transform.rotation;
+					}
+				}
+			}
+			ParticleSystem[] ps = HarmonyLib.Traverse.Create(g).Field("muzzleParticles").GetValue<ParticleSystem[]>();
+			if (ps != null)
+			{
+				foreach (ParticleSystem p in ps)
+				{
+					if ((Object)(object)p != (Object)null)
+					{
+						p.transform.position = worldPos;
+						p.transform.rotation = aircraft.transform.rotation;
+					}
+				}
+			}
+			Transform ej = HarmonyLib.Traverse.Create(g).Field("ejectionTransform").GetValue<Transform>();
+			if ((Object)(object)ej != (Object)null)
+			{
+				ej.position = worldPos + aircraft.transform.TransformDirection(new Vector3(0.08f, -0.15f, -0.5f));
+			}
+		}
 	}
 
 	private IEnumerator HangarGuard()
@@ -54,47 +124,39 @@ public class Su34Runtime : MonoBehaviour
 		{
 			try
 			{
-				h = (((Object)aircraft != (Object)null) ? aircraft.NetworkspawningHangar : null);
+				h = (((Object)(object)aircraft != (Object)null) ? aircraft.NetworkspawningHangar : null);
 			}
 			catch
 			{
 				h = null;
 			}
-			if ((Object)h != (Object)null)
+			if ((Object)(object)h != (Object)null)
 			{
 				break;
 			}
 			yield return null;
 		}
-		if ((Object)h == (Object)null || (Object)h.attachedUnit == (Object)null || (Object)aircraft == (Object)null)
+		if ((Object)(object)h == (Object)null || (Object)(object)h.attachedUnit == (Object)null || (Object)(object)aircraft == (Object)null)
 		{
 			yield break;
 		}
-		Collider[] mine = ((Component)aircraft).GetComponentsInChildren<Collider>(true).Where((Collider c) =>
-		{
-			//IL_0001: Unknown result type (might be due to invalid IL or missing references)
-			//IL_000c: Expected Obj, but got Unknown
-			return (Object)c != (Object)null && !c.isTrigger;
-		}).ToArray();
-		Collider[] theirs = ((Component)h.attachedUnit).GetComponentsInChildren<Collider>(true).Where((Collider c) =>
-		{
-			//IL_0001: Unknown result type (might be due to invalid IL or missing references)
-			//IL_000c: Expected Obj, but got Unknown
-			return (Object)c != (Object)null && !c.isTrigger;
-		}).ToArray();
+		Collider[] mine = (from c in ((Component)aircraft).GetComponentsInChildren<Collider>(true)
+			where (Object)(object)c != (Object)null && !c.isTrigger
+			select c).ToArray();
+		Collider[] theirs = (from c in ((Component)h.attachedUnit).GetComponentsInChildren<Collider>(true)
+			where (Object)(object)c != (Object)null && !c.isTrigger
+			select c).ToArray();
 		Collider[] array = mine;
-		Collider[] array2 = array;
-		foreach (Collider val in array2)
+		foreach (Collider val in array)
 		{
-			Collider[] array3 = theirs;
-			Collider[] array4 = array3;
-			foreach (Collider val2 in array4)
+			Collider[] array2 = theirs;
+			foreach (Collider val2 in array2)
 			{
 				Physics.IgnoreCollision(val, val2, true);
 			}
 		}
 		Transform ht = ((Component)h).transform;
-		while ((Object)aircraft != (Object)null && (Object)ht != (Object)null && Time.time - t0 < 240f)
+		while ((Object)(object)aircraft != (Object)null && (Object)(object)ht != (Object)null && Time.time - t0 < 240f)
 		{
 			Vector3 val3 = ((Component)aircraft).transform.position - ht.position;
 			if (!(val3.sqrMagnitude < 6400f))
@@ -104,14 +166,12 @@ public class Su34Runtime : MonoBehaviour
 			yield return (object)new WaitForSeconds(0.5f);
 		}
 		array = mine;
-		Collider[] array5 = array;
-		foreach (Collider val4 in array5)
+		foreach (Collider val4 in array)
 		{
-			Collider[] array6 = theirs;
-			Collider[] array7 = array6;
-			foreach (Collider val5 in array7)
+			Collider[] array2 = theirs;
+			foreach (Collider val5 in array2)
 			{
-				if ((Object)val4 != (Object)null && (Object)val5 != (Object)null)
+				if ((Object)(object)val4 != (Object)null && (Object)(object)val5 != (Object)null)
 				{
 					Physics.IgnoreCollision(val4, val5, false);
 				}
@@ -121,15 +181,15 @@ public class Su34Runtime : MonoBehaviour
 
 	private int SkinIndex()
 	{
-		//IL_0008: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0006: Unknown result type (might be due to invalid IL or missing references)
+		//IL_000b: Unknown result type (might be due to invalid IL or missing references)
+		//IL_000c: Unknown result type (might be due to invalid IL or missing references)
 		//IL_000d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0015: Invalid comparison between Unknown and I4
-		//IL_003e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0047: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0072: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c5: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0013: Invalid comparison between Unknown and I4
+		//IL_0036: Unknown result type (might be due to invalid IL or missing references)
+		//IL_003f: Unknown result type (might be due to invalid IL or missing references)
+		//IL_005c: Unknown result type (might be due to invalid IL or missing references)
+		//IL_00a1: Unknown result type (might be due to invalid IL or missing references)
 		try
 		{
 			LiveryKey networkLiveryKey = aircraft.NetworkLiveryKey;
@@ -160,9 +220,7 @@ public class Su34Runtime : MonoBehaviour
 
 	private void Update()
 	{
-		//IL_000f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Expected Obj, but got Unknown
-		if (skin == null || (Object)aircraft == (Object)null)
+		if (skin == null || (Object)(object)aircraft == (Object)null)
 		{
 			return;
 		}
@@ -188,26 +246,14 @@ public class Su34Runtime : MonoBehaviour
 
 	private void Apply(bool force)
 	{
-		//IL_0013: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001e: Expected Obj, but got Unknown
-		//IL_0030: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003b: Expected Obj, but got Unknown
-		//IL_00b6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c1: Expected Obj, but got Unknown
-		//IL_0122: Unknown result type (might be due to invalid IL or missing references)
-		//IL_012c: Expected Obj, but got Unknown
-		//IL_00e6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00f0: Expected Obj, but got Unknown
-		//IL_0102: Unknown result type (might be due to invalid IL or missing references)
-		//IL_010c: Expected Obj, but got Unknown
 		for (int i = 0; i < skin.Length; i++)
 		{
 			Renderer val = skin[i];
-			if ((Object)val == (Object)null)
+			if ((Object)(object)val == (Object)null)
 			{
 				continue;
 			}
-			float num = (((Object)skinParts[i] != (Object)null) ? skinParts[i].hitPoints : 100f);
+			float num = (((Object)(object)skinParts[i] != (Object)null) ? skinParts[i].hitPoints : 100f);
 			if (!force && Mathf.Abs(num - lastHp[i]) < 0.5f)
 			{
 				continue;
@@ -218,19 +264,35 @@ public class Su34Runtime : MonoBehaviour
 			{
 				mpb.SetFloat("_HitPoints", num);
 			}
-			if ((Object)livery != (Object)null)
+			if ((Object)(object)livery != (Object)null)
 			{
 				if (gameShader)
 				{
-					mpb.SetTexture("_Livery", (Texture)livery);
-					mpb.SetTexture("_Basecolor", (Texture)livery);
+					mpb.SetTexture("_Livery", (Texture)(object)livery);
+					mpb.SetTexture("_Basecolor", (Texture)(object)livery);
 				}
 				else
 				{
-					mpb.SetTexture("_BaseMap", (Texture)livery);
+					mpb.SetTexture("_BaseMap", (Texture)(object)livery);
 				}
 			}
 			val.SetPropertyBlock(mpb);
+		}
+		if (internalRenderers != null && internalParts != null && internalShown != null)
+		{
+			for (int j = 0; j < internalRenderers.Length; j++)
+			{
+				if (internalShown[j] || (Object)(object)internalRenderers[j] == (Object)null)
+				{
+					continue;
+				}
+				UnitPart p = (j < internalParts.Length) ? internalParts[j] : null;
+				if ((Object)(object)p != (Object)null && (p.hitPoints < 95f || p.IsDetached()))
+				{
+					internalShown[j] = true;
+					internalRenderers[j].enabled = true;
+				}
+			}
 		}
 	}
 }

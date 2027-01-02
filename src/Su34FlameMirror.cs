@@ -1,4 +1,5 @@
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Su34;
 
@@ -10,21 +11,13 @@ public class Su34FlameMirror : MonoBehaviour
 
 	private void LateUpdate()
 	{
-		//IL_0007: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0012: Expected Obj, but got Unknown
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0025: Expected Obj, but got Unknown
-		//IL_0083: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0093: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009d: Expected Obj, but got Unknown
-		//IL_009d: Expected Obj, but got Unknown
-		if (!((Object)src == (Object)null) && !((Object)dst == (Object)null))
+		if (!((Object)(object)src == (Object)null) && !((Object)(object)dst == (Object)null))
 		{
 			if (dst.enabled != src.enabled)
 			{
 				dst.enabled = src.enabled;
 			}
-			if (src.enabled && (Object)dst.sharedMaterial != (Object)src.sharedMaterial)
+			if (src.enabled && (Object)(object)dst.sharedMaterial != (Object)(object)src.sharedMaterial)
 			{
 				dst.sharedMaterial = src.sharedMaterial;
 			}
